@@ -25,6 +25,8 @@ type CookieStoreLike = {
 
 let refreshInFlight: Promise<ReissueResponse> | null = null;
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 function isAuthReissuePath(path: string) {
   return path.includes("/auth/reissue");
 }
@@ -251,6 +253,8 @@ export async function fetchExtended<T>(
       headers: { ...defaultHeaders, ...headers },
       credentials: "include", // 쿠키를 받기 위해 필요
       ...rest,
+      // API가 응답하지 않으면 호출부(가입 버튼 등)가 무한 대기하므로 기본 타임아웃을 둔다
+      signal: rest.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -385,6 +389,9 @@ export async function fetchExtended<T>(
     return data as T;
   } catch (error) {
     console.error(`Fetch error for ${url}:`, error);
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new Error("서버 응답이 늦어지고 있어요. 잠시 후 다시 시도해주세요.");
+    }
     throw error;
   }
 }
